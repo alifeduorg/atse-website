@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>School Admin Dashboard - ANTSE 2025</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; }
+        .clickable { transition: transform 0.1s ease-in-out; }
+        .clickable:active { transform: scale(0.95); }
+        .modal { transition: opacity 0.3s ease-in-out; }
+    </style>
+</head>
+<body class="overflow-x-hidden">
+
+    <!-- Main Admin Panel -->
+    <div id="admin-panel" class="hidden">
+        <!-- Header -->
+        <header class="bg-white shadow-md">
+            <div class="container mx-auto flex items-center justify-between h-20 px-4 sm:px-6 lg:px-8">
+                <div class="flex items-center space-x-2">
+                    <span id="school-name-header" class="text-xl font-bold text-indigo-600">School Dashboard</span>
+                </div>
+                <button id="logout-btn" class="px-4 py-2 bg-red-500 text-white font-semibold rounded-md hover:bg-red-600 clickable">Logout</button>
+            </div>
+        </header>
+
+        <main class="py-8">
+            <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+                <h1 class="text-3xl font-bold text-gray-800 mb-6">Your Student Registrations</h1>
+
+                <!-- Controls: Filter and Add -->
+                <div class="bg-white p-4 rounded-lg shadow-md mb-6 flex flex-col sm:flex-row justify-between items-center gap-4">
+                    <div class="flex items-center gap-4">
+                        <label for="grade-filter" class="font-medium">Filter by Class:</label>
+                        <select id="grade-filter" class="border border-gray-300 rounded-md px-3 py-1">
+                            <option value="all">All Classes</option>
+                            <option value="KG">KG</option>
+                            <option value="1">Grade 1</option>
+                            <option value="2">Grade 2</option>
+                            <option value="3">Grade 3</option>
+                            <option value="4">Grade 4</option>
+                            <option value="5">Grade 5</option>
+                            <option value="6">Grade 6</option>
+                            <option value="7">Grade 7</option>
+                            <option value="8">Grade 8</option>
+                            <option value="9">Grade 9</option>
+                            <option value="10">Grade 10</option>
+                        </select>
+                    </div>
+                    <button id="add-student-btn" class="w-full sm:w-auto px-4 py-2 bg-green-600 text-white font-semibold rounded-md hover:bg-green-700 clickable">Add Student</button>
+                </div>
+
+                <!-- Registrations Table -->
+                <div class="bg-white p-4 rounded-lg shadow-md overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Student Name</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Grade</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Parent Name</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="registrations-table-body" class="bg-white divide-y divide-gray-200"></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Add Student Modal -->
+    <div id="add-modal" class="hidden fixed inset-0 bg-black bg-opacity-60 flex justify-center items-center z-50 p-4 modal">
+        <div class="bg-white rounded-lg shadow-xl p-6 md:p-8 w-full max-w-md relative">
+            <button id="close-add-modal-btn" class="absolute top-3 right-3 text-gray-400 hover:text-gray-700 clickable text-2xl">&times;</button>
+            <h2 class="text-2xl font-bold text-center text-indigo-600 mb-4">Add New Student</h2>
+            <form id="add-form" class="space-y-4">
+                <input type="text" name="studentName" placeholder="Student's Full Name" class="w-full px-4 py-2 border border-gray-300 rounded-md" required>
+                <input type="text" name="grade" placeholder="Grade" class="w-full px-4 py-2 border border-gray-300 rounded-md" required>
+                <input type="text" name="schoolName" class="w-full px-4 py-2 border border-gray-300 rounded-md bg-gray-100" readonly>
+                <input type="text" name="parentName" placeholder="Parent's Name" class="w-full px-4 py-2 border border-gray-300 rounded-md" required>
+                <input type="email" name="email" placeholder="Parent's Email" class="w-full px-4 py-2 border border-gray-300 rounded-md" required>
+                <button type="submit" class="w-full py-3 px-4 bg-indigo-600 text-white font-medium rounded-md hover:bg-indigo-700 clickable">Add Student</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Edit Student Modal -->
+    <div id="edit-modal" class="hidden fixed inset-0 bg-black bg-opacity-60 flex justify-center items-center z-50 p-4 modal">
+        <div class="bg-white rounded-lg shadow-xl p-6 md:p-8 w-full max-w-md relative">
+            <button id="close-edit-modal-btn" class="absolute top-3 right-3 text-gray-400 hover:text-gray-700 clickable text-2xl">&times;</button>
+            <h2 class="text-2xl font-bold text-center text-indigo-600 mb-4">Edit Student</h2>
+            <form id="edit-form" class="space-y-4">
+                <input type="hidden" id="edit-doc-id">
+                <input type="text" name="studentName" placeholder="Student's Full Name" class="w-full px-4 py-2 border border-gray-300 rounded-md" required>
+                <input type="text" name="grade" placeholder="Grade" class="w-full px-4 py-2 border border-gray-300 rounded-md" required>
+                <input type="text" name="parentName" placeholder="Parent's Name" class="w-full px-4 py-2 border border-gray-300 rounded-md" required>
+                <input type="email" name="email" placeholder="Parent's Email" class="w-full px-4 py-2 border border-gray-300 rounded-md" required>
+                <button type="submit" class="w-full py-3 px-4 bg-green-600 text-white font-medium rounded-md hover:bg-green-700 clickable">Save Changes</button>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Loading/Unauthorized Message -->
+    <div id="loading-message" class="flex items-center justify-center h-screen text-xl font-semibold text-gray-700">
+        <p>Loading Dashboard...</p>
+    </div>
+
+    <!-- Firebase SDK Scripts -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-app.js";
+        import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-auth.js";
+        import { getFirestore, collection, query, where, onSnapshot, addDoc, serverTimestamp, doc, getDoc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBT-HG6G0S7IwocAfSKHebdw6HM79MnJA8",
+            authDomain: "atse-fd319.firebaseapp.com",
+            projectId: "atse-fd319",
+            storageBucket: "atse-fd319.appspot.com",
+            messagingSenderId: "128131042182",
+            appId: "1:128131042182:web:64cd6c58a10b73785a7a07"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        const adminPanel = document.getElementById('admin-panel');
+        const loadingMessage = document.getElementById('loading-message');
+        const tableBody = document.getElementById('registrations-table-body');
+        const gradeFilter = document.getElementById('grade-filter');
+        const schoolNameHeader = document.getElementById('school-name-header');
+        
+        const addModal = document.getElementById('add-modal');
+        const addForm = document.getElementById('add-form');
+        const editModal = document.getElementById('edit-modal');
+        const editForm = document.getElementById('edit-form');
+        
+        let unsubscribe;
+        let schoolName = null;
+        const collectionPath = collection(db, "artifacts", "default-atse-app", "public", "data", "registrations");
+
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                const idTokenResult = await user.getIdTokenResult();
+                if (idTokenResult.claims.schoolAdmin === true && idTokenResult.claims.schoolName) {
+                    schoolName = idTokenResult.claims.schoolName;
+                    schoolNameHeader.textContent = `${schoolName} - Dashboard`;
+                    loadingMessage.classList.add('hidden');
+                    adminPanel.classList.remove('hidden');
+                    setupDashboardListeners();
+                } else {
+                    loadingMessage.innerHTML = '<p>Unauthorized. Redirecting...</p>';
+                    window.location.href = '/admin.html';
+                }
+            } else {
+                loadingMessage.innerHTML = '<p>Please log in. Redirecting...</p>';
+                window.location.href = '/admin.html';
+            }
+        });
+
+        document.getElementById('logout-btn').addEventListener('click', () => signOut(auth));
+
+        function setupDashboardListeners() {
+            if (unsubscribe) unsubscribe();
+
+            const selectedGrade = gradeFilter.value;
+            let registrationsQuery;
+
+            if (selectedGrade === 'all') {
+                registrationsQuery = query(collectionPath, where("schoolName", "==", schoolName));
+            } else {
+                registrationsQuery = query(collectionPath, where("schoolName", "==", schoolName), where("grade", "==", selectedGrade));
+            }
+
+            unsubscribe = onSnapshot(registrationsQuery, (querySnapshot) => {
+                tableBody.innerHTML = '';
+                if (querySnapshot.empty) {
+                    tableBody.innerHTML = '<tr><td colspan="4" class="text-center py-4">No students found for your school.</td></tr>';
+                }
+                querySnapshot.forEach((doc) => {
+                    const data = doc.data();
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td class="px-6 py-4 whitespace-nowrap">${data.studentName}</td>
+                        <td class="px-6 py-4 whitespace-nowrap">${data.grade}</td>
+                        <td class="px-6 py-4 whitespace-nowrap">${data.parentName}</td>
+                        <td class="px-6 py-4 whitespace-nowrap space-x-2">
+                            <button class="edit-btn text-blue-600 hover:text-blue-900" data-id="${doc.id}">Edit</button>
+                            <button class="delete-btn text-red-600 hover:text-red-900" data-id="${doc.id}">Delete</button>
+                        </td>
+                    `;
+                    tableBody.appendChild(row);
+                });
+            });
+        }
+
+        gradeFilter.addEventListener('change', setupDashboardListeners);
+
+        // --- Add Student Modal Logic ---
+        document.getElementById('add-student-btn').addEventListener('click', () => {
+            addForm.reset();
+            addForm.schoolName.value = schoolName; // Auto-fill school name
+            addModal.classList.remove('hidden');
+        });
+        document.getElementById('close-add-modal-btn').addEventListener('click', () => addModal.classList.add('hidden'));
+        addForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = {
+                studentName: addForm.studentName.value,
+                grade: addForm.grade.value,
+                schoolName: schoolName,
+                parentName: addForm.parentName.value,
+                email: addForm.email.value,
+                phone: "", // No phone number
+                registeredAt: serverTimestamp()
+            };
+            await addDoc(collectionPath, formData);
+            addModal.classList.add('hidden');
+        });
+
+        // --- Edit & Delete Logic ---
+        tableBody.addEventListener('click', async (e) => {
+            const docId = e.target.dataset.id;
+            if (!docId) return;
+            const docRef = doc(collectionPath, docId);
+
+            if (e.target.classList.contains('delete-btn')) {
+                if (confirm('Are you sure you want to delete this student?')) {
+                    await deleteDoc(docRef);
+                }
+            }
+
+            if (e.target.classList.contains('edit-btn')) {
+                const docSnap = await getDoc(docRef);
+                if (docSnap.exists()) {
+                    const data = docSnap.data();
+                    editForm['edit-doc-id'].value = docId;
+                    editForm.studentName.value = data.studentName;
+                    editForm.grade.value = data.grade;
+                    editForm.parentName.value = data.parentName;
+                    editForm.email.value = data.email;
+                    editModal.classList.remove('hidden');
+                }
+            }
+        });
+
+        document.getElementById('close-edit-modal-btn').addEventListener('click', () => editModal.classList.add('hidden'));
+        editForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const docId = editForm['edit-doc-id'].value;
+            const docRef = doc(collectionPath, docId);
+            await updateDoc(docRef, {
+                studentName: editForm.studentName.value,
+                grade: editForm.grade.value,
+                parentName: editForm.parentName.value,
+                email: editForm.email.value,
+            });
+            editModal.classList.add('hidden');
+        });
+    </script>
+
+</body>
+</html>

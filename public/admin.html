@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Login - ANTSE 2025</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f9fafb;
+        }
+        .clickable {
+            transition: transform 0.1s ease-in-out;
+        }
+        .clickable:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body class="overflow-x-hidden">
+
+    <!-- Floating Header -->
+    <div class="sticky top-4 z-40 px-4">
+        <header class="container mx-auto bg-white/80 backdrop-blur-lg shadow-lg rounded-xl">
+            <div class="flex items-center justify-between h-20 px-4 sm:px-6 lg:px-8">
+                <div class="flex-shrink-0">
+                     <a href="index.html" class="flex items-center space-x-2 clickable">
+                        <span class="text-2xl font-bold text-indigo-600">ALIF EDU</span>
+                        <span class="text-2xl font-light text-gray-700">-ANTSE</span>
+                    </a>
+                </div>
+            </div>
+        </header>
+    </div>
+
+    <main class="py-16 sm:py-24 flex items-center justify-center">
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="max-w-md mx-auto bg-white p-8 rounded-lg shadow-lg">
+                <h2 class="text-3xl font-bold text-center text-gray-900 mb-2">Admin Portal</h2>
+                <p class="text-center text-gray-500 mb-6">Please sign in to continue.</p>
+                <form id="admin-login-form" class="space-y-4">
+                    <input type="email" name="email" placeholder="Email Address" class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500" required />
+                    <input type="password" name="password" placeholder="Password" class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500" required />
+                    <button type="submit" id="login-submit-btn" class="w-full py-3 px-4 bg-indigo-600 text-white font-medium rounded-md hover:bg-indigo-700 transition-all active:scale-95 clickable">Sign In</button>
+                </form>
+                <div id="login-error-msg" class="hidden text-center mt-4 p-3 bg-red-100 text-red-800 rounded-md">
+                    Invalid email or password. Please try again.
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-gray-800">
+        <div class="max-w-7xl mx-auto py-12 px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-8">
+                <h3 class="text-xl font-semibold text-white">Get in Touch</h3>
+                <div class="mt-4 flex justify-center items-center space-x-6 text-gray-400">
+                    <a href="tel:8590127323" class="hover:text-white transition-colors">8590127323</a>
+                    <span class="text-gray-500">|</span>
+                    <a href="mailto:admin@mgmt.alifedu.org" class="hover:text-white transition-colors">admin@mgmt.alifedu.org</a>
+                </div>
+            </div>
+            <p class="text-center text-base text-gray-400">
+                © 2025 Alif Edu, . All rights reserved.
+            </p>
+        </div>
+    </footer>
+    
+    <!-- Firebase SDK Scripts -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-app.js";
+        import { getAuth, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-auth.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBT-HG6G0S7IwocAfSKHebdw6HM79MnJA8",
+            authDomain: "atse-fd319.firebaseapp.com",
+            projectId: "atse-fd319",
+            storageBucket: "atse-fd319.appspot.com",
+            messagingSenderId: "128131042182",
+            appId: "1:128131042182:web:64cd6c58a10b73785a7a07"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+
+        // Admin Login Form Logic
+        const loginForm = document.getElementById('admin-login-form');
+        const errorMsg = document.getElementById('login-error-msg');
+        const submitBtn = document.getElementById('login-submit-btn');
+
+        loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Signing In...';
+            errorMsg.classList.add('hidden');
+
+            const email = loginForm.email.value;
+            const password = loginForm.password.value;
+
+            try {
+                const userCredential = await signInWithEmailAndPassword(auth, email, password);
+                const user = userCredential.user;
+
+                // Get the ID token and check for custom claims
+                const idTokenResult = await user.getIdTokenResult();
+                
+                if (idTokenResult.claims.alifAdmin === true) {
+                    // Redirect to Alif Edu Admin Dashboard
+                    window.location.href = '/alif-admin-dashboard.html';
+                } else if (idTokenResult.claims.schoolAdmin === true) {
+                    // Redirect to School Admin Dashboard
+                    window.location.href = '/school-admin-dashboard.html';
+                } else {
+                    // If no specific role, redirect to a generic error or home page
+                    errorMsg.textContent = "You do not have administrative privileges.";
+                    errorMsg.classList.remove('hidden');
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'Sign In';
+                }
+
+            } catch (error) {
+                console.error("Login failed:", error);
+                errorMsg.classList.remove('hidden');
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Sign In';
+            }
+        });
+    </script>
+</body>
+</html>

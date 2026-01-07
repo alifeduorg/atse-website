@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+    <title>Alif Admin Dashboard — ANTSE 2025</title>
+
+    <!-- Tailwind CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:wght@600;700;800;900&display=swap" rel="stylesheet">
+    <!-- PDF Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <style>
+        body { font-family: 'Inter', sans-serif; background: #f8fafc; color:#0f172a; }
+        .clickable { transition: all .15s ease; }
+        .clickable:active { transform: scale(.96); }
+        .playfair { font-family: 'Playfair Display', serif; }
+
+        .enroll-box {
+            display:inline-block;
+            border:2px solid #0f172a;
+            padding:6px 10px;
+            margin-right:6px;
+            font-weight:800;
+            background:#fff;
+            border-radius:6px;
+            min-width:28px;
+            text-align:center;
+            font-size:18px;
+            letter-spacing:2px;
+        }
+
+        /* PDF Layout Specifics - Optimized for 10 rows + Header/Footer */
+        .report-page {
+            width: 210mm;
+            height: 296.5mm; /* Fixed height slightly under A4 to prevent blank page overflow */
+            padding: 12mm 15mm;
+            background: white;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            box-sizing: border-box;
+            page-break-after: always;
+            margin: 0 auto;
+            overflow: hidden;
+        }
+
+        .report-header { margin-bottom: 15px; flex-shrink: 0; }
+        .report-footer { margin-top: auto; padding-top: 20px; flex-shrink: 0; border-top: 2px solid #e2e8f0; }
+        .report-table-container { flex-grow: 1; margin-top: 5px; }
+
+        /* Ensure table rows are consistent height */
+        .report-table tr { height: 18mm; page-break-inside: avoid; }
+        .report-table td, .report-table th { padding: 10px 14px; border-bottom: 1px solid #f1f5f9; }
+        
+        /* Rank Styles */
+        .rank-badge { 
+            display: inline-flex; 
+            align-items: center; 
+            justify-content: center;
+            width: 28px; 
+            height: 28px; 
+            border-radius: 50%; 
+            font-size: 11px;
+            font-weight: 900;
+        }
+        .rank-1 { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; }
+        .rank-2 { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+        .rank-3 { background: #ffedd5; color: #9a3412; border: 1px solid #fb923c; }
+        .trophy-icon { color: #f59e0b; margin-left: 4px; font-size: 1.1rem; }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        @media print {
+            body { background: white; }
+            .no-print { display: none; }
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+<div id="admin-panel" class="hidden min-h-screen">
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-40">
+        <div class="container mx-auto flex items-center justify-between h-20 px-4 sm:px-6">
+            <div class="flex items-center space-x-3">
+                <div class="bg-indigo-600 p-2 rounded-lg shadow-lg shadow-indigo-100">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.246.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+                </div>
+                <div>
+                    <h1 class="text-xl font-black text-slate-800 leading-none">ALIF EDU</h1>
+                    <p class="text-[10px] font-bold text-indigo-500 uppercase tracking-widest mt-1">ANTSE 2025 Dashboard</p>
+                </div>
+            </div>
+            <div class="flex gap-2 items-center">
+                <button id="open-exam-config" class="px-4 py-2 text-xs font-bold bg-slate-100 text-slate-600 rounded-lg hover:bg-slate-200 clickable uppercase">Config</button>
+                <button id="open-venues" class="px-4 py-2 text-xs font-bold bg-slate-100 text-slate-600 rounded-lg hover:bg-slate-200 clickable uppercase">Venues</button>
+                <button id="open-school-report" class="px-4 py-2 text-xs font-bold bg-indigo-600 text-white rounded-lg shadow-md shadow-indigo-200 hover:bg-indigo-700 clickable uppercase">Reports</button>
+                <div class="h-8 w-[1px] bg-slate-200 mx-2"></div>
+                <button id="logout-btn" class="p-2 text-red-500 hover:bg-red-50 rounded-lg clickable">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="py-8">
+        <div class="container mx-auto px-4">
+            <div class="flex flex-col md:flex-row justify-between items-end mb-8 gap-4">
+                <div>
+                    <h2 class="text-3xl font-black text-slate-900 tracking-tight uppercase">Student Registry</h2>
+                    <p class="text-slate-500 font-medium">Detailed database of all registered candidates.</p>
+                </div>
+                <button id="add-student-btn" class="px-6 py-3 bg-emerald-600 text-white font-bold rounded-xl shadow-lg shadow-emerald-100 hover:bg-emerald-700 transition-all clickable uppercase text-sm">Add New Student</button>
+            </div>
+
+            <!-- Filters -->
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 mb-8 flex flex-wrap items-center gap-6">
+                <div class="flex flex-col">
+                    <label class="text-[10px] font-black text-slate-400 uppercase mb-2 tracking-widest">Class/Grade</label>
+                    <select id="grade-filter" class="bg-slate-50 border-none rounded-lg px-4 py-2.5 font-bold text-slate-700 outline-none">
+                        <option value="all">ALL CLASSES</option>
+                        <option value="LKG">LKG</option><option value="UKG">UKG</option>
+                        <option value="1">GRADE 1</option><option value="2">GRADE 2</option><option value="3">GRADE 3</option>
+                        <option value="4">GRADE 4</option><option value="5">GRADE 5</option><option value="6">GRADE 6</option>
+                        <option value="7">GRADE 7</option><option value="8">GRADE 8</option><option value="9">GRADE 9</option>
+                        <option value="10">GRADE 10</option><option value="11">GRADE 11</option><option value="12">GRADE 12</option>
+                    </select>
+                </div>
+                <div class="flex flex-col flex-1 min-w-[200px]">
+                    <label class="text-[10px] font-black text-slate-400 uppercase mb-2 tracking-widest">Institutional Filter</label>
+                    <select id="school-filter" class="bg-slate-50 border-none rounded-lg px-4 py-2.5 font-bold text-slate-700 uppercase outline-none">
+                        <option value="all">ALL SCHOOLS</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="min-w-full">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-100">
+                                <th class="px-6 py-4 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">Ref</th>
+                                <th class="px-6 py-4 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">Candidate</th>
+                                <th class="px-6 py-4 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">ID</th>
+                                <th class="px-6 py-4 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">Grade</th>
+                                <th class="px-6 py-4 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">DOB (dd/mm/yyyy)</th>
+                                <th class="px-6 py-4 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">School</th>
+                                <th class="px-6 py-4 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">Contact</th>
+                                <th class="px-6 py-4 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">Score</th>
+                                <th class="px-6 py-4 text-right text-[10px] font-black text-slate-400 uppercase tracking-widest">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="registrations-table-body" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- Report Modal -->
+<div id="school-report-modal" class="hidden fixed inset-0 bg-slate-900/90 backdrop-blur-md flex items-start justify-center z-[100] p-4 sm:p-10 overflow-y-auto">
+    <div class="bg-slate-50 rounded-[2.5rem] w-full max-w-6xl shadow-2xl relative flex flex-col h-full max-h-[95vh] overflow-hidden">
+        <div class="p-6 bg-white border-b flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-6">
+                <div>
+                    <h3 class="text-xl font-black text-slate-900 uppercase tracking-tight">Report Generator</h3>
+                    <p class="text-[10px] font-bold text-indigo-500 uppercase tracking-[0.2em]">Institutional Data Export</p>
+                </div>
+                <div class="h-10 w-[1px] bg-slate-200"></div>
+                <div class="flex gap-2">
+                    <select id="report-school-select" class="bg-slate-100 border-none px-4 py-2 rounded-xl text-sm font-black uppercase text-slate-700 outline-none">
+                        <option value="">SELECT SCHOOL</option>
+                    </select>
+                    <select id="report-class-select" class="bg-slate-100 border-none px-4 py-2 rounded-xl text-sm font-black uppercase text-slate-700 outline-none">
+                        <option value="all">ALL CLASSES</option>
+                        <option value="LKG">LKG</option><option value="UKG">UKG</option>
+                        <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+                        <option value="4">4</option><option value="5">5</option><option value="6">6</option>
+                        <option value="7">7</option><option value="8">8</option><option value="9">9</option>
+                        <option value="10">10</option><option value="11">11</option><option value="12">12</option>
+                    </select>
+                </div>
+            </div>
+            <div class="flex gap-3">
+                <button id="generate-merit-report" class="px-6 py-3 bg-indigo-600 text-white rounded-2xl text-xs font-black shadow-lg hover:bg-indigo-700 clickable uppercase">Merit List</button>
+                <button id="generate-verification-report" class="px-6 py-3 bg-emerald-600 text-white rounded-2xl text-xs font-black shadow-lg hover:bg-emerald-700 clickable uppercase">Verification Checklist</button>
+                <button id="download-pdf-btn" class="p-3 bg-slate-900 text-white rounded-2xl hover:bg-black clickable">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                </button>
+                <button id="close-school-report" class="p-3 bg-slate-100 text-slate-400 rounded-2xl hover:bg-red-50 hover:text-red-500 transition-colors clickable">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+        </div>
+        <div id="school-report-preview" class="flex-1 overflow-y-auto p-10 bg-slate-200/40">
+            <div class="flex flex-col items-center justify-center h-full text-slate-400 text-center py-20">
+                <p class="font-black text-lg tracking-widest uppercase">Select Institution to Preview</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Forms & Modals -->
+<div id="add-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-md flex justify-center items-center z-[110] p-4">
+    <div class="bg-white rounded-[2rem] shadow-2xl p-8 w-full max-w-md relative">
+        <h2 class="text-2xl font-black text-slate-900 mb-6 uppercase tracking-tight">New Candidate</h2>
+        <form id="add-form" class="space-y-4">
+            <input type="text" name="studentName" placeholder="CANDIDATE FULL NAME" class="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl focus:ring-2 focus:ring-indigo-500 outline-none font-bold uppercase" required>
+            <div class="grid grid-cols-2 gap-3">
+                <select name="grade" class="px-5 py-4 bg-slate-50 border-none rounded-2xl font-bold uppercase outline-none focus:ring-2 focus:ring-indigo-500" required>
+                    <option value="">GRADE</option>
+                    <option value="LKG">LKG</option><option value="UKG">UKG</option>
+                    <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+                    <option value="4">4</option><option value="5">5</option><option value="6">6</option>
+                    <option value="7">7</option><option value="8">8</option><option value="9">9</option>
+                    <option value="10">10</option><option value="11">11</option><option value="12">12</option>
+                </select>
+                <input type="text" name="dob" placeholder="DOB (DD/MM/YYYY)" class="px-5 py-4 bg-slate-50 border-none rounded-2xl font-bold outline-none focus:ring-2 focus:ring-indigo-500" required>
+            </div>
+            <input list="schools-datalist" id="school-input" name="schoolName" placeholder="SCHOOL NAME" class="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl font-bold uppercase outline-none focus:ring-2 focus:ring-indigo-500" required />
+            <datalist id="schools-datalist"></datalist>
+            <input type="text" name="parentName" placeholder="PARENT'S NAME" class="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl font-bold uppercase outline-none focus:ring-2 focus:ring-indigo-500" />
+            <input type="tel" name="phone" placeholder="PHONE NUMBER" class="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl font-bold outline-none focus:ring-2 focus:ring-indigo-500" required />
+            <button type="submit" class="w-full py-5 bg-indigo-600 text-white rounded-2xl font-black shadow-xl hover:bg-indigo-700 clickable uppercase">Register Student</button>
+            <button type="button" id="close-add-modal-btn" class="w-full py-2 text-slate-400 font-bold uppercase text-[10px] tracking-widest mt-2">Dismiss</button>
+        </form>
+    </div>
+</div>
+
+<div id="marks-modal" class="hidden fixed inset-0 bg-slate-900/80 backdrop-blur-md flex justify-center items-center z-[120] p-4">
+    <div class="bg-white rounded-[2.5rem] shadow-2xl p-10 w-full max-w-sm relative">
+        <div class="text-center mb-8">
+            <h2 id="marks-display-name" class="text-2xl font-black text-slate-900 uppercase">Candidate</h2>
+            <p id="marks-display-eid" class="text-xs font-bold text-indigo-500 tracking-widest mt-1">...</p>
+        </div>
+        <form id="marks-form" class="space-y-6">
+            <input type="hidden" id="marks-doc-id" />
+            <input name="marks" id="marks-input-field" type="number" min="0" max="100" placeholder="00" class="w-full py-8 text-7xl font-black text-center text-slate-900 border-none bg-slate-50 rounded-3xl outline-none focus:bg-white transition-all" />
+            <div class="flex items-center justify-between p-5 bg-red-50 rounded-2xl border border-red-100">
+                <label for="absent-checkbox" class="text-xs font-black text-red-600 uppercase">Absent</label>
+                <input type="checkbox" id="absent-checkbox" name="absent" class="w-6 h-6 accent-red-600">
+            </div>
+            <div class="flex gap-2">
+                <button type="submit" class="flex-1 py-5 bg-slate-900 text-white rounded-2xl font-black uppercase clickable">Save</button>
+                <button type="button" id="close-marks-modal-btn" class="px-6 bg-slate-100 text-slate-500 rounded-2xl font-black uppercase text-xs clickable">Back</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="loading-message" class="flex items-center justify-center h-screen bg-white z-[200] fixed inset-0">
+    <div class="animate-pulse flex flex-col items-center">
+        <div class="w-16 h-16 bg-indigo-600 rounded-3xl shadow-2xl mb-6"></div>
+        <p class="font-black text-slate-900 tracking-widest uppercase text-sm">Synchronizing Engine...</p>
+    </div>
+</div>
+
+<div id="exam-config-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[110] flex items-center justify-center p-4">
+    <div class="bg-white p-10 rounded-[2.5rem] w-full max-w-lg shadow-2xl">
+        <h3 class="text-2xl font-black mb-8 uppercase text-center text-slate-900">Global Settings</h3>
+        <form id="exam-config-form" class="space-y-4">
+            <input name="examName" placeholder="EXAM NAME" class="w-full p-4 bg-slate-50 rounded-2xl font-bold uppercase outline-none">
+            <div class="grid grid-cols-2 gap-3">
+                <input name="date" placeholder="DATE" class="p-4 bg-slate-50 rounded-2xl font-bold uppercase outline-none">
+                <input name="time" placeholder="TIME" class="p-4 bg-slate-50 rounded-2xl font-bold uppercase outline-none">
+            </div>
+            <input name="coordinatorName" placeholder="COORDINATOR" class="w-full p-4 bg-slate-50 rounded-2xl font-bold uppercase outline-none">
+            <input name="logoUrl" placeholder="LOGO URL (HTTPS)" class="w-full p-4 bg-slate-50 rounded-2xl font-bold outline-none">
+            <textarea name="rules" placeholder="RULES (ONE PER LINE)" class="w-full p-4 bg-slate-50 rounded-2xl font-bold uppercase outline-none" rows="3"></textarea>
+            <button type="submit" class="w-full py-5 bg-indigo-600 text-white rounded-2xl font-black uppercase shadow-xl shadow-indigo-100">Save Configuration</button>
+            <button type="button" id="close-exam-config-btn" class="w-full mt-2 text-slate-400 font-bold uppercase text-[10px] tracking-[0.2em]">Dismiss</button>
+        </form>
+    </div>
+</div>
+
+<div id="admit-preview-modal" class="hidden fixed inset-0 bg-black/90 z-[200] flex items-start justify-center p-4 overflow-y-auto backdrop-blur-sm no-print">
+    <div class="bg-white rounded-3xl p-8 w-full max-w-4xl shadow-2xl">
+        <div class="flex justify-between items-center mb-8 border-b pb-6">
+            <h3 class="text-slate-900 font-black uppercase text-xl">Hall Ticket Preview</h3>
+            <div class="flex gap-3">
+                <button id="print-admit-btn" class="px-8 py-3 bg-indigo-600 text-white rounded-2xl font-black uppercase shadow-lg clickable">Print</button>
+                <button id="close-admit-preview" class="px-8 py-3 bg-slate-100 text-slate-600 rounded-2xl font-black uppercase clickable">Close</button>
+            </div>
+        </div>
+        <div id="admit-preview" class="flex flex-col items-center"></div>
+    </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, onAuthStateChanged, signOut, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+        getFirestore, doc, collection, onSnapshot, getDocs, getDoc, addDoc, updateDoc, deleteDoc, setDoc, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // Mandatory Rule 1 - Paths
+    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
+        apiKey: "", // Left empty per rules, handled by environment
+        authDomain: "atse-fd319.firebaseapp.com",
+        projectId: "atse-fd319",
+        storageBucket: "atse-fd319.appspot.com",
+        messagingSenderId: "128131042182",
+        appId: "1:128131042182:web:64cd6c58a10b73785a7a07"
+    };
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-atse-app';
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    const regsCol = collection(db, "artifacts", appId, "public", "data", "registrations");
+    const schoolsCol = collection(db, "artifacts", appId, "public", "data", "schools");
+    const examCfgDoc = doc(db, "artifacts", appId, "public", "data", "examConfig", "current");
+
+    const adminPanel = document.getElementById('admin-panel');
+    const loadingMessage = document.getElementById('loading-message');
+    const tableBody = document.getElementById('registrations-table-body');
+    const gradeFilter = document.getElementById('grade-filter');
+    const schoolFilter = document.getElementById('school-filter');
+    const reportSchoolSelect = document.getElementById('report-school-select');
+    const reportClassSelect = document.getElementById('report-class-select');
+    const reportPreview = document.getElementById('school-report-preview');
+    const addModal = document.getElementById('add-modal');
+    const marksModal = document.getElementById('marks-modal');
+    const admitPreviewModal = document.getElementById('admit-preview-modal');
+    const schoolReportModal = document.getElementById('school-report-modal');
+    const examConfigModal = document.getElementById('exam-config-modal');
+
+    let unsubscribe = null;
+    let cachedExamConfig = null;
+    let allData = [];
+
+    const show = (el) => el.classList.remove('hidden');
+    const hide = (el) => el.classList.add('hidden');
+    const eNumVal = (eid) => { const m = String(eid).match(/(\d+)$/); return m ? parseInt(m[1],10) : 999999; };
+
+    // Mandatory Rule 2 - No complex queries, fetch and sort in memory
+    async function loadSchools() {
+        const snaps = await getDocs(schoolsCol);
+        const data = snaps.docs.map(d => ({ id: d.id, ...d.data() }));
+        // Sort in memory
+        data.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+
+        const dl = document.getElementById('schools-datalist');
+        dl.innerHTML = '';
+        schoolFilter.innerHTML = '<option value="all">ALL SCHOOLS</option>';
+        reportSchoolSelect.innerHTML = '<option value="">SELECT SCHOOL</option>';
+        data.forEach(s => {
+            const name = String(s.name).toUpperCase();
+            dl.innerHTML += `<option value="${name}">`;
+            schoolFilter.innerHTML += `<option value="${name}">${name}</option>`;
+            reportSchoolSelect.innerHTML += `<option value="${name}">${name}</option>`;
+        });
+    }
+
+    async function loadExamConfig() {
+        const snap = await getDoc(examCfgDoc);
+        if(snap.exists()) cachedExamConfig = snap.data();
+    }
+
+    // Rule 2 - Fetch all and find max in memory
+    async function getNextId() {
+        const snaps = await getDocs(regsCol);
+        if(snaps.empty) return 'ANTSE0001';
+        
+        const ids = snaps.docs.map(d => d.data().enrollmentId || 'ANTSE0000');
+        const numbers = ids.map(id => parseInt(id.replace('ANTSE', ''), 10));
+        const maxNum = Math.max(...numbers);
+        
+        return 'ANTSE' + String(maxNum + 1).padStart(4,'0');
+    }
+
+    function calcRanks(arr) {
+        const gMap = {};
+        const groups = {};
+        arr.forEach(x => {
+            const g = x.grade || 'NA';
+            if(!groups[g]) groups[g] = [];
+            if(x.marks != null && !x.absent) groups[g].push(x);
+        });
+        for(const g in groups) {
+            groups[g].sort((a,b) => b.marks - a.marks);
+            let lastMark = -1, curRank = 0;
+            groups[g].forEach((s, i) => {
+                if(s.marks !== lastMark) { curRank = i+1; lastMark = s.marks; }
+                gMap[s.id] = curRank;
+            });
+        }
+        return gMap;
+    }
+
+    function renderTable(arr) {
+        tableBody.innerHTML = '';
+        const gMap = calcRanks(arr);
+        const fGrade = gradeFilter.value, fSchool = schoolFilter.value;
+        const filtered = arr.filter(x => (fGrade==='all' || x.grade===fGrade) && (fSchool==='all' || x.schoolName===fSchool))
+                             .sort((a,b) => eNumVal(a.enrollmentId) - eNumVal(b.enrollmentId));
+
+        filtered.forEach((r, idx) => {
+            let markDisplay = '<span class="text-slate-300">Pending</span>';
+            if(r.absent) markDisplay = '<span class="text-red-400 font-bold uppercase italic text-[10px]">Absent</span>';
+            else if(r.marks != null) markDisplay = `<span class="text-slate-900 font-black">${r.marks}</span>`;
+
+            const row = document.createElement('tr');
+            row.className = "hover:bg-slate-50 transition-colors uppercase font-semibold";
+            row.innerHTML = `
+                <td class="px-6 py-4 text-xs text-slate-400">${idx+1}</td>
+                <td class="px-6 py-4">
+                    <div class="text-slate-900 font-black leading-none">${r.studentName}</div>
+                    <div class="text-[9px] text-slate-400 mt-1">Parent: ${r.parentName || 'N/A'}</div>
+                </td>
+                <td class="px-6 py-4 text-xs font-mono text-indigo-400">${r.enrollmentId}</td>
+                <td class="px-6 py-4 text-xs font-black text-slate-800">${r.grade}</td>
+                <td class="px-6 py-4 text-xs font-bold text-slate-500">${r.dob || '-'}</td>
+                <td class="px-6 py-4 text-xs font-bold text-slate-500">${r.schoolName}</td>
+                <td class="px-6 py-4">
+                    <div class="text-[10px] text-slate-600">${r.phone || '-'}</div>
+                </td>
+                <td class="px-6 py-4">${markDisplay}</td>
+                <td class="px-6 py-4 text-right space-x-1">
+                    <button onclick="window.previewAdmit('${r.id}')" class="p-2 hover:bg-slate-100 rounded-lg">🎫</button>
+                    <button onclick="window.openMarksModal('${r.id}')" class="p-2 hover:bg-indigo-50 rounded-lg">🏷️</button>
+                    <button onclick="window.deleteStudent('${r.id}')" class="p-2 hover:bg-red-50 rounded-lg">🗑️</button>
+                </td>
+            `;
+            tableBody.appendChild(row);
+        });
+    }
+
+    function startListener() {
+        if(unsubscribe) unsubscribe();
+        // Mandatory Rule 2 - Basic collection listener
+        unsubscribe = onSnapshot(regsCol, (snap) => {
+            const data = []; 
+            snap.forEach(d => data.push({ id: d.id, ...d.data() }));
+            allData = data;
+            renderTable(data);
+        }, (err) => console.error("Listener error", err));
+    }
+
+    window.openMarksModal = async (id) => {
+        const student = allData.find(s => s.id === id);
+        if(!student) return;
+        document.getElementById('marks-doc-id').value = id;
+        document.getElementById('marks-display-name').textContent = student.studentName;
+        document.getElementById('marks-display-eid').textContent = student.enrollmentId;
+        document.getElementById('marks-input-field').value = student.marks || '';
+        document.getElementById('absent-checkbox').checked = !!student.absent;
+        show(marksModal);
+    };
+
+    window.deleteStudent = async (id) => {
+        if(confirm("Confirm deletion of this candidate?")) {
+            await deleteDoc(doc(regsCol, id));
+        }
+    };
+
+    window.previewAdmit = async (id) => {
+        const s = allData.find(x => x.id === id);
+        if(!s) return;
+        const cfg = cachedExamConfig || {};
+        const boxes = (s.enrollmentId || '').split('').map(c => `<span class="enroll-box shadow-sm">${c}</span>`).join('');
+        
+        document.getElementById('admit-preview').innerHTML = `
+            <div class="report-page uppercase">
+                <div class="flex justify-between items-center border-b-2 border-indigo-900/10 pb-6 mb-8">
+                    ${cfg.logoUrl ? `<img src="${cfg.logoUrl}" class="h-16 w-16 object-contain">` : '<div class="h-16 w-16 bg-slate-100 rounded-xl"></div>'}
+                    <div class="text-center flex-1">
+                        <h1 class="playfair font-black text-2xl tracking-tight">${String(cfg.examName || 'ANTSE 2025').toUpperCase()}</h1>
+                        <p class="text-[9px] font-black text-indigo-500 tracking-[0.4em]">Official Admit Card</p>
+                    </div>
+                </div>
+                <div class="flex-1 space-y-8">
+                    <div><label class="text-[9px] font-black text-slate-400 block mb-2">Enrollment ID</label><div>${boxes}</div></div>
+                    <div class="grid grid-cols-2 gap-10">
+                        <div><label class="text-[9px] font-black text-slate-400 block mb-1">Candidate Name</label><p class="font-black text-xl text-slate-900">${s.studentName}</p></div>
+                        <div><label class="text-[9px] font-black text-slate-400 block mb-1">Class/Grade</label><p class="font-black text-xl text-slate-900">${s.grade}</p></div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-10">
+                        <div><label class="text-[9px] font-black text-slate-400 block mb-1">Date of Birth</label><p class="font-bold text-lg">${s.dob || '-'}</p></div>
+                        <div><label class="text-[9px] font-black text-slate-400 block mb-1">School</label><p class="font-bold text-lg">${s.schoolName}</p></div>
+                    </div>
+                    <div class="p-8 bg-indigo-900 rounded-[2rem] text-white">
+                         <label class="text-[9px] font-black opacity-40 block mb-3 uppercase">Venue & Timing</label>
+                         <p class="text-2xl font-black mb-1">${String(cfg.examName || 'ANTSE').toUpperCase()} CENTRE</p>
+                         <p class="font-black text-amber-400 text-sm tracking-widest">${cfg.date || 'TBA'} • ${cfg.time || 'TBA'}</p>
+                    </div>
+                </div>
+                <div class="report-footer">
+                    <div class="pt-6 border-t border-slate-100 flex justify-between items-end">
+                        <p class="text-[8px] font-black text-slate-300">GEN: ${new Date().toLocaleString()}</p>
+                        <div class="text-center w-40">
+                            <div class="h-[1px] w-full bg-slate-900 mb-2"></div>
+                            <p class="text-[9px] font-black text-slate-900 uppercase">${cfg.coordinatorName || 'Coordinator'}</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        show(admitPreviewModal);
+    };
+
+    function buildPageTemplate(title, subtitle, statsHtml, tableHtml, showFooter) {
+        const cfg = cachedExamConfig || {};
+        const footerMarkup = showFooter ? `
+            <div class="report-footer">
+                <div class="pt-4 flex justify-between items-end">
+                    <div class="max-w-[280px]">
+                        <p class="text-[9px] font-black text-indigo-900 uppercase tracking-widest mb-1">ALIF EDU BOARD</p>
+                        <p class="text-[8px] text-slate-400 leading-tight">OFFICIAL CERTIFIED RECORD • ANTSE 2025 SYSTEM EXPORT</p>
+                    </div>
+                    <div class="text-center w-52 pb-2">
+                        <div class="h-[1px] w-full bg-slate-900 mb-2"></div>
+                        <p class="text-[10px] font-black text-indigo-900 uppercase">${String(cfg.coordinatorName || 'CONTROLLER').toUpperCase()}</p>
+                        <p class="text-[8px] font-bold text-slate-400 uppercase">OFFICIAL SEAL & SIGNATURE</p>
+                    </div>
+                </div>
+            </div>` : '';
+
+        return `
+            <div class="report-page uppercase">
+                <div class="report-header">
+                    <div class="relative border-[8px] border-double border-indigo-900 p-5 text-center rounded-2xl bg-indigo-50/20">
+                        <div class="flex justify-center mb-1">
+                            ${cfg.logoUrl ? `<img src="${cfg.logoUrl}" class="h-12 w-12 object-contain">` : ''}
+                        </div>
+                        <h1 class="playfair text-2xl font-black text-indigo-900 mb-1 tracking-tighter uppercase">${String(cfg.examName || 'ANTSE 2025').toUpperCase()}</h1>
+                        <h2 class="text-[10px] font-black bg-indigo-900 text-white inline-block px-6 py-1 mb-1 tracking-[0.3em] rounded-full">${title}</h2>
+                        <div class="text-base font-black text-slate-800 border-t border-slate-100 mt-1 pt-1">${subtitle}</div>
+                    </div>
+                </div>
+                ${statsHtml}
+                <div class="report-table-container">
+                    <div class="rounded-xl border-2 border-slate-100 overflow-hidden bg-white">
+                        ${tableHtml}
+                    </div>
+                </div>
+                ${footerMarkup}
+            </div>
+        `;
+    }
+
+    const compileReport = async (type) => {
+        const school = reportSchoolSelect.value;
+        const grade = reportClassSelect.value;
+        if(!school) return alert("Select School");
+
+        reportPreview.innerHTML = '<div class="p-20 text-center font-black animate-pulse text-indigo-600">PREPARING...</div>';
+        
+        const gMap = calcRanks(allData);
+        const schoolSet = allData.filter(s => String(s.schoolName).toUpperCase() === school);
+        const students = (grade === 'all') ? schoolSet : schoolSet.filter(s => s.grade === grade);
+
+        if(students.length === 0) {
+            reportPreview.innerHTML = '<div class="p-20 text-center font-black text-red-500">NO RECORDS FOUND</div>';
+            return;
+        }
+
+        const gOrder = ['LKG','UKG','1','2','3','4','5','6','7','8','9','10','11','12'];
+        const groups = {};
+        students.forEach(s => { if(!groups[s.grade]) groups[s.grade] = []; groups[s.grade].push(s); });
+        const sortedGrades = Object.keys(groups).sort((a,b) => gOrder.indexOf(a) - gOrder.indexOf(b));
+
+        let finalHtml = `<div class="report-content" id="report-output">`;
+        const CHUNK_SIZE = 10;
+
+        sortedGrades.forEach((g) => {
+            const list = groups[g].sort((a,b) => (b.marks || 0) - (a.marks || 0));
+            
+            for(let i = 0; i < list.length; i += CHUNK_SIZE) {
+                const chunk = list.slice(i, i + CHUNK_SIZE);
+                const isFirstPageOfGrade = i === 0;
+                const isLastChunkOfGrade = (i + CHUNK_SIZE >= list.length);
+                const total = list.length, abs = list.filter(x => x.absent).length, pres = total - abs;
+
+                let statsHtml = (isFirstPageOfGrade) ? `
+                    <div class="grid grid-cols-4 gap-3 mb-3">
+                        <div class="bg-indigo-900 text-white p-3 rounded-lg text-center"><p class="text-[7px] font-black opacity-60">CANDIDATES</p><p class="text-lg font-black">${total}</p></div>
+                        <div class="bg-slate-50 border p-3 rounded-lg text-center"><p class="text-[7px] font-black text-slate-400">PRESENT</p><p class="text-lg font-black text-slate-800">${pres}</p></div>
+                        <div class="bg-slate-50 border p-3 rounded-lg text-center"><p class="text-[7px] font-black text-slate-400">ABSENT</p><p class="text-lg font-black text-slate-800">${abs}</p></div>
+                        <div class="bg-amber-50 border p-3 rounded-lg text-center"><p class="text-[7px] font-black text-amber-600 uppercase">Grade</p><p class="text-lg font-black text-amber-600">${g}</p></div>
+                    </div>` : '';
+
+                let tableHtml = '';
+                if(type === 'merit') {
+                    tableHtml = `
+                        <table class="w-full text-left text-[11px] report-table">
+                            <thead class="bg-indigo-900 text-white font-black uppercase text-[9px]">
+                                <tr><th class="px-4 py-3">RANK</th><th class="px-4 py-3">ID</th><th class="px-4 py-3">CANDIDATE</th><th class="px-4 py-3 text-right">SCORE</th></tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 font-bold">
+                                ${chunk.map(s => {
+                                    const rank = gMap[s.id];
+                                    const score = s.marks || 0;
+                                    const isAbs = !!s.absent;
+                                    let rankBadge = `<span class="rank-badge">${rank || '-'}</span>`;
+                                    if(rank === 1 && !isAbs) rankBadge = `<span class="rank-badge rank-1">🥇</span>`;
+                                    if(rank === 2 && !isAbs) rankBadge = `<span class="rank-badge rank-2">🥈</span>`;
+                                    if(rank === 3 && !isAbs) rankBadge = `<span class="rank-badge rank-3">🥉</span>`;
+                                    const scoreContent = isAbs ? 'ABSENT' : `${score}${score >= 90 ? ' <span class="trophy-icon">🏆</span>' : ''}`;
+                                    return `<tr>
+                                        <td class="px-4">${rankBadge}</td>
+                                        <td class="px-4 text-indigo-400 font-mono">${s.enrollmentId}</td>
+                                        <td class="px-4 text-slate-900">${s.studentName}<br><span class="text-[8px] text-slate-400">DOB: ${s.dob || '-'}</span></td>
+                                        <td class="px-4 text-right font-black">${scoreContent}</td>
+                                    </tr>`;
+                                }).join('')}
+                            </tbody>
+                        </table>`;
+                } else {
+                    tableHtml = `
+                        <table class="w-full text-left text-[9px] report-table">
+                            <thead class="bg-indigo-900 text-white font-black uppercase text-[8px]">
+                                <tr><th class="px-3 py-3">ID</th><th class="px-3 py-3">CANDIDATE / DOB</th><th class="px-3 py-3">CONTACT</th><th class="px-3 py-3 w-32">SIGNATURE</th><th class="px-3 py-3 w-32">REMARKS</th></tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 font-bold">
+                                ${chunk.map(s => `<tr><td class="px-3 font-mono text-indigo-400">${s.enrollmentId}</td><td class="px-3 text-slate-900">${s.studentName}<br><span class="text-[8px] text-indigo-500 font-black">DOB: ${s.dob || '-'}</span></td><td class="px-3 text-slate-600">${s.phone || '-'}</td><td class="px-3 border-r border-slate-100"><div class="h-6 w-full border-b border-dashed border-slate-300"></div></td><td class="px-3"><div class="h-6 w-full border-b border-dashed border-slate-300"></div></td></tr>`).join('')}
+                            </tbody>
+                        </table>`;
+                }
+
+                finalHtml += buildPageTemplate(type === 'merit' ? 'OFFICIAL MERIT LIST' : 'VERIFICATION CHECKLIST', school, statsHtml, tableHtml, isLastChunkOfGrade);
+            }
+        });
+
+        finalHtml += `</div>`;
+        reportPreview.innerHTML = finalHtml;
+    };
+
+    // Mandatory Rule 3 - Auth Before Queries
+    const initAuth = async () => {
+        try {
+            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                await signInWithCustomToken(auth, __initial_auth_token);
+            } else {
+                await signInAnonymously(auth);
+            }
+        } catch (e) {
+            console.error("Auth initialization failed", e);
+        }
+    };
+
+    onAuthStateChanged(auth, async (user) => {
+        if (!user) {
+            await initAuth();
+            return;
+        }
+        // Guard operations with auth state
+        await loadSchools();
+        await loadExamConfig();
+        startListener();
+        hide(loadingMessage);
+        show(adminPanel);
+    });
+
+    document.getElementById('add-form').onsubmit = async (e) => {
+        e.preventDefault();
+        if(!auth.currentUser) return;
+
+        const f = e.target, eid = await getNextId();
+        const schoolInput = f.schoolName.value.toUpperCase().trim();
+        
+        await addDoc(regsCol, {
+            studentName: f.studentName.value.toUpperCase().trim(),
+            grade: f.grade.value,
+            dob: f.dob.value.trim(),
+            schoolName: schoolInput,
+            parentName: f.parentName.value.toUpperCase().trim(),
+            phone: f.phone.value,
+            enrollmentId: eid,
+            registeredAt: serverTimestamp(),
+            absent: false,
+            marks: null
+        });
+
+        const snaps = await getDocs(schoolsCol);
+        const exists = snaps.docs.find(d => d.data().name === schoolInput);
+        if(!exists) await addDoc(schoolsCol, { name: schoolInput });
+
+        f.reset(); hide(addModal);
+        await loadSchools();
+    };
+
+    document.getElementById('marks-form').onsubmit = async (e) => {
+        e.preventDefault();
+        if(!auth.currentUser) return;
+
+        const isAbs = document.getElementById('absent-checkbox').checked;
+        const val = isAbs ? null : (parseInt(document.getElementById('marks-input-field').value) || 0);
+        await updateDoc(doc(regsCol, document.getElementById('marks-doc-id').value), { 
+            marks: val, 
+            absent: isAbs 
+        });
+        hide(marksModal);
+    };
+
+    document.getElementById('exam-config-form').onsubmit = async (e) => {
+        e.preventDefault();
+        if(!auth.currentUser) return;
+
+        const f = e.target;
+        await setDoc(examCfgDoc, {
+            examName: f.examName.value.toUpperCase().trim(),
+            date: f.date.value.toUpperCase().trim(),
+            time: f.time.value.toUpperCase().trim(),
+            coordinatorName: f.coordinatorName.value.toUpperCase().trim(),
+            logoUrl: f.logoUrl.value,
+            rules: f.rules.value.toUpperCase().trim(),
+            updatedAt: serverTimestamp()
+        });
+        hide(examConfigModal); 
+        await loadExamConfig();
+    };
+
+    document.getElementById('add-student-btn').onclick = () => show(addModal);
+    document.getElementById('close-add-modal-btn').onclick = () => hide(addModal);
+    document.getElementById('close-marks-modal-btn').onclick = () => hide(marksModal);
+    document.getElementById('close-admit-preview').onclick = () => hide(admitPreviewModal);
+    document.getElementById('open-exam-config').onclick = async () => { 
+        const f = document.getElementById('exam-config-form');
+        if(cachedExamConfig) {
+            f.examName.value = cachedExamConfig.examName || '';
+            f.date.value = cachedExamConfig.date || '';
+            f.time.value = cachedExamConfig.time || '';
+            f.coordinatorName.value = cachedExamConfig.coordinatorName || '';
+            f.logoUrl.value = cachedExamConfig.logoUrl || '';
+            f.rules.value = cachedExamConfig.rules || '';
+        }
+        show(examConfigModal); 
+    };
+    document.getElementById('close-exam-config-btn').onclick = () => hide(examConfigModal);
+    document.getElementById('open-school-report').onclick = async () => { await loadSchools(); show(schoolReportModal); };
+    document.getElementById('close-school-report').onclick = () => hide(schoolReportModal);
+    document.getElementById('generate-merit-report').onclick = () => compileReport('merit');
+    document.getElementById('generate-verification-report').onclick = () => compileReport('verify');
+    document.getElementById('logout-btn').onclick = () => signOut(auth).then(() => window.location.reload());
+
+    gradeFilter.onchange = () => renderTable(allData);
+    schoolFilter.onchange = () => renderTable(allData);
+
+    document.getElementById('download-pdf-btn').onclick = async () => {
+        const element = document.getElementById('report-output');
+        if(!element) return;
+        const opt = {
+            margin: 0,
+            filename: `ANTSE_REPORT_${reportSchoolSelect.value.replace(/\s+/g, '_')}.pdf`,
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: { scale: 2, useCORS: true, logging: false },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+            pagebreak: { mode: ['css', 'legacy'] }
+        };
+        html2pdf().set(opt).from(element).save();
+    };
+
+    document.getElementById('print-admit-btn').onclick = () => {
+        const c = document.getElementById('admit-preview').innerHTML;
+        const w = window.open('', '_blank');
+        w.document.write(`<html><head><style>body{text-transform:uppercase;margin:0;padding:0}.report-page{width:210mm;min-height:297mm;padding:15mm;margin:auto;page-break-after:always;border:1px solid #eee;display:flex;flex-direction:column;}.enroll-box{border:2px solid #000;padding:4px 8px;margin-right:4px;font-weight:bold;font-size:18px;}</style></head><body>${c}</body></html>`);
+        w.document.close();
+        setTimeout(() => { w.print(); w.close(); }, 500);
+    };
+
+</script>
+</body>
+</html>

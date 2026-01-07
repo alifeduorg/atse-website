@@ -1,0 +1,15 @@
+{
+  "projects": {
+    "default": "atse-fd319"
+  },
+  "targets": {
+    "atse-fd319": {
+      "hosting": {
+        "atse": [
+          "atse-site"
+        ]
+      }
+    }
+  },
+  "etags": {}
+}
